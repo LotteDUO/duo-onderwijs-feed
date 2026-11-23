@@ -1846,8 +1846,34 @@
     }
 
     let renderProgressTimer = null;
+    function keepNewestPerTitle(articles) {
+  const newestByTitle = new Map();
+
+  for (const article of articles) {
+    // Normalize titles so capitalization, punctuation
+    // and accents do not affect duplicate detection.
+    const normalizedTitle = normalizeFilterText(article.title);
+
+    // Do not group unrelated articles titled "Zonder titel".
+    const key = normalizedTitle && normalizedTitle !== "zonder titel"
+      ? "title:" + normalizedTitle
+      : "url:" + article.id;
+
+    const existing = newestByTitle.get(key);
+
+    // Keep the newest article, regardless of its publisher.
+    if (!existing || article.publishedAt > existing.publishedAt) {
+      newestByTitle.set(key, article);
+    }
+  }
+
+  return [...newestByTitle.values()];
+}
     function updateSourceResults(unique, finished, reports) {
-      state.articles = [...unique.values()].sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0));
+ state.articles = keepNewestPerTitle([...unique.values()])
+  .sort((a, b) =>
+    (b.publishedAt || 0) - (a.publishedAt || 0)
+  );
       state.byId = new Map(state.articles.map(a => [a.id, a]));
       state.sourceStats.clear();
       for (const article of state.articles) state.sourceStats.set(article.host, (state.sourceStats.get(article.host) || 0) + 1);
