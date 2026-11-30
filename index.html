@@ -1846,6 +1846,29 @@
     }
 
     let renderProgressTimer = null;
+
+function limitPedroArticles(articles) {
+  const THREE_DAYS = 3 * MILLISECONDS_PER_DAY;
+  let lastPedroDate = null;
+
+  return articles.filter(article => {
+    // All other publishers are unaffected.
+    if (article.host !== "pedrodebruyckere.blog") {
+      return true;
+    }
+
+    // Articles must already be sorted newest first.
+    if (
+      lastPedroDate !== null &&
+      lastPedroDate - article.publishedAt < THREE_DAYS
+    ) {
+      return false;
+    }
+
+    lastPedroDate = article.publishedAt;
+    return true;
+  });
+}
     function keepNewestPerTitle(articles) {
   const newestByTitle = new Map();
 
@@ -1869,10 +1892,13 @@
 
   return [...newestByTitle.values()];
 }
-    function updateSourceResults(unique, finished, reports) {
- state.articles = keepNewestPerTitle([...unique.values()])
-  .sort((a, b) =>
-    (b.publishedAt || 0) - (a.publishedAt || 0)
+
+function updateSourceResults(unique, finished, reports) {
+  const newestFirst = [...unique.values()]
+    .sort((a, b) => b.publishedAt - a.publishedAt);
+
+  state.articles = keepNewestPerTitle(
+    limitPedroArticles(newestFirst)
   );
       state.byId = new Map(state.articles.map(a => [a.id, a]));
       state.sourceStats.clear();
